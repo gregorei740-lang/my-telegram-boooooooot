@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casino & NFT App</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #17212b;
+            color: #ffffff;
+            margin: 0;
+            padding: 16px;
+            user-select: none;
+        }
+        .card {
+            background: #232e3c;
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .balance { font-size: 26px; font-weight: bold; color: #2ecc71; }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 8px;
+            color: white;
+            background: #2ea6ff;
+        }
+        .btn:active { opacity: 0.8; }
+        .btn-green { background: #27ae60; }
+        .btn-purple { background: #8e44ad; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+        .tab {
+            flex: 1; padding: 10px; text-align: center;
+            background: #232e3c; border-radius: 10px; cursor: pointer;
+        }
+        .tab.active { background: #2ea6ff; font-weight: bold; }
+        .hidden { display: none; }
+        .nft-item {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #34495e; padding: 10px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div id="userName" style="font-size: 14px; color: #8e9ba8;">Игрок</div>
+        <div class="balance"><span id="balance">100</span> 🪙</div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="showTab('work', this)">💼 Работа</div>
+        <div class="tab" onclick="showTab('casino', this)">🎰 Казино</div>
+        <div class="tab" onclick="showTab('nft', this)">💎 NFT</div>
+    </div>
+
+    <!-- Вкладка Работа -->
+    <div id="work" class="card">
+        <h3>💼 Биржа труда</h3>
+        <p>Нажимай кнопку, чтобы зарабатывать монеты.</p>
+        <button class="btn btn-green" onclick="doWork()">Работать (+100 🪙)</button>
+    </div>
+
+    <!-- Вкладка Казино -->
+    <div id="casino" class="card hidden">
+        <h3>🎰 Кубик (Шанс 50/50 на x2)</h3>
+        <input id="betInput" type="number" value="50" style="width: 93%; padding: 10px; border-radius: 8px; border: none; font-size: 16px;">
+        <button class="btn" onclick="playCasino()">Бросить кубик 🎲</button>
+        <p id="casinoResult" style="text-align: center; font-weight: bold;"></p>
+    </div>
+
+    <!-- Вкладка NFT -->
+    <div id="nft" class="card hidden">
+        <h3>💎 NFT-Магазин</h3>
+        <div class="nft-item">
+            <span>🐸 Золотой Пепе (500 🪙)</span>
+            <button class="btn btn-purple" style="width: auto; margin: 0;" onclick="buyNft('Золотой Пепе', 500)">Купить</button>
+        </div>
+        <div class="nft-item">
+            <span>🚀 Кибер-Ракета (1500 🪙)</span>
+            <button class="btn btn-purple" style="width: auto; margin: 0;" onclick="buyNft('Кибер-Ракета', 1500)">Купить</button>
+        </div>
+        <div class="nft-item">
+            <span>👑 Корона (5000 🪙)</span>
+            <button class="btn btn-purple" style="width: auto; margin: 0;" onclick="buyNft('Корона', 5000)">Купить</button>
+        </div>
+        <h4>🎒 Моя коллекция:</h4>
+        <div id="myNfts" style="color: #8e9ba8;">Пока пусто</div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Разворачиваем окно на весь экран
+
+        // Подставляем имя из Telegram
+        if (tg.initDataUnsafe?.user) {
+            document.getElementById('userName').innerText = "👤 " + tg.initDataUnsafe.user.first_name;
+        }
+
+        let balance = Number(localStorage.getItem('bal')) || 100;
+        let nfts = JSON.parse(localStorage.getItem('nfts')) || [];
+
+        function updateUI() {
+            document.getElementById('balance').innerText = balance;
+            localStorage.setItem('bal', balance);
+            localStorage.setItem('nfts', JSON.stringify(nfts));
+            document.getElementById('myNfts').innerHTML = nfts.length ? nfts.join('<br>') : 'Пока пусто';
+        }
+
+        function showTab(tabId, el) {
+            document.querySelectorAll('#work, #casino, #nft').forEach(d => d.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function doWork() {
+            balance += 100;
+            updateUI();
+            tg.HapticFeedback.notificationOccurred('success');
+        }
+
+        function playCasino() {
+            let bet = Number(document.getElementById('betInput').value);
+            if (bet <= 0 || bet > balance) {
+                tg.showAlert("Недостаточно монет!");
+                return;
+            }
+            balance -= bet;
+            let dice = Math.floor(Math.random() * 6) + 1;
+            if (dice >= 4) {
+                balance += bet * 2;
+                document.getElementById('casinoResult').innerText = `🎲 Выпало ${dice}! Выигрыш +${bet * 2} 🪙`;
+            } else {
+                document.getElementById('casinoResult').innerText = `🎲 Выпало ${dice}. Проигрыш!`;
+            }
+            updateUI();
+        }
+
+        function buyNft(name, price) {
+            if (balance < price) {
+                tg.showAlert("Не хватает монет!");
+                return;
+            }
+            balance -= price;
+            let num = Math.floor(Math.random() * 99) + 1;
+            nfts.push(`💎 ${name} #${num}`);
+            updateUI();
+            tg.showAlert(`Вы купили ${name} #${num}!`);
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
